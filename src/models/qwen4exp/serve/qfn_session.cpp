@@ -5,6 +5,8 @@
 #include "basalt/models/qwen4exp/shared_names.hpp"
 #include "qfn_session.hpp"
 
+#include <algorithm>
+
 namespace basalt::models::qwen4exp::serve {
 
 using basalt::model::Result;
@@ -39,7 +41,15 @@ void QfnSession::reset() {
 // so a draft row it holds costs little; one window would cut each slot to a few rows).
 int QfnSession::round_rows(int slots) const {
     if (e_.ver.zero_doorbell()) {
-        const int b = batch_rows(), want = slots * max_window();
+        const int b = batch_rows();
+        // An explicit DFlash 2 budget caps the optional rows, with room for one anchor per active slot.
+        // Forced prompt rows still use the verifier's full capacity.
+        static const double draft_rows = basalt::core::exp_flag("df2_max_t", 0);
+        if (e_.df_on && b > 0 && draft_rows > 0) {
+            const int min_rows = std::min(b, std::max(slots, max_window()));
+            return (int) std::clamp(draft_rows, (double) min_rows, (double) b);
+        }
+        const int want = slots * max_window();
         return b > 0 && want >= 2 * b ? want / b * b : b;
     }
     const int dm = e_.ver.dm_rows() > 0 ? e_.ver.dm_rows() : basalt::kernels::kVerifyDmMaxT;
