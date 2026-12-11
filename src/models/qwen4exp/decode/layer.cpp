@@ -32,6 +32,7 @@
 #include "basalt/models/qwen4exp/kernels/qsa_decode_attn.hpp"
 #include "basalt/models/qwen4exp/kernels/fused_gdn.hpp"
 #include "basalt/models/qwen4exp/kernels/qsa_select.hpp"
+#include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <exception>
@@ -467,7 +468,12 @@ KvPlan kv_plan(const QsaShapes& s, int64_t max_cells, int64_t ring_cells) {
         const int64_t r = (ring_cells + s.page_size - 1) / s.page_size;
         if (r < p.pages) { p.mode = 2; p.slots = r; p.pooled_rows = 2; }   // the drafter has no indexer
     } else {
-        const int64_t r = (std::max(g_kv_resident, qsa_kv_resident_min()) + s.page_size - 1) / s.page_size;
+        // A verifier segment can need disjoint selections for each of its rows.
+        const int64_t width = basalt::kernels::qsa_selection_width(max_cells, s);
+        const int64_t pages_per_row = (width + s.page_size - 1) / s.page_size;
+        const int64_t configured_pages =
+            (std::max(g_kv_resident, qsa_kv_resident_min()) + s.page_size - 1) / s.page_size;
+        const int64_t r = std::max(configured_pages, pages_per_row * basalt::kernels::kVerifySegMaxT);
         if (r < p.pages) { p.mode = 1; p.slots = r; }
     }
     return p;

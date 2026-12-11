@@ -43,6 +43,15 @@ int model(Context& context) {
                 return 1;
             }
         }
+        if (o.qsa_top_k != 0) {
+            if (o.qsa_top_k % g.idx_block != 0)
+                return fatal_start_error("--qsa-top-k: expected a multiple of the indexer's block size (" +
+                                         std::to_string(g.idx_block) + ")");
+            basalt::log::info("basalt generate", "QSA budget: %lld cells (%lld blocks, pack: %lld cells)",
+                              (long long) o.qsa_top_k, (long long) (o.qsa_top_k / g.idx_block),
+                              (long long) g.idx_top_k);
+            g.idx_top_k = o.qsa_top_k;
+        }
         if (!basalt::model::resolve_rope_scaling(o.rope, keys, o.max_context, "basalt generate", rope_cfg, err)) {
             basalt::log::error("basalt generate", "%s: %s", o.model.c_str(), err.c_str());
             return 2;

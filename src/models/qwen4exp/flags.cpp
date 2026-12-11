@@ -6,9 +6,11 @@
 #include "basalt/model/flags.hpp"
 #include "basalt/model/rope_flags.hpp"
 #include "basalt/model/route_flags.hpp"
+#include "basalt/models/qwen4exp/kernels/qsa.hpp"
 #include "basalt/models/qwen4exp/options.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cstdio>
 #include <cstdlib>
 #include <sstream>
@@ -34,6 +36,16 @@ bool parse_flag(const std::string& a, model::FlagArgs& args, Options& o, int& co
     else if (a == "--ple-delay-us") o.ple_delay_us = std::atof(args.next("--ple-delay-us"));
     else if (a == "--kv") o.kv = args.next("--kv");
     else if (a == "--kv-resident") o.kv_resident = std::atoll(args.next("--kv-resident"));
+    else if (a == "--qsa-top-k") {
+        const std::string value = args.next("--qsa-top-k");
+        const auto parsed = std::from_chars(value.data(), value.data() + value.size(), o.qsa_top_k);
+        if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size() ||
+            o.qsa_top_k <= 0 || o.qsa_top_k > basalt::kernels::kTopkMaxCells) {
+            basalt::log::error("basalt", "--qsa-top-k: expected a positive integer up to %lld",
+                               (long long) basalt::kernels::kTopkMaxCells);
+            code = 2;
+        }
+    }
     else if (a == "--no-capture") o.no_capture = true;
     else if (a == "--no-pool") o.no_pool = true;
     else if (a == "--diag-main-card-bits") basalt::core::diagnostics().main_card_bits = true;

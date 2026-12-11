@@ -53,6 +53,9 @@ Sizes are on the card. The layout, and how to build a pack: [model file](../mode
 
 ## Long prompts
 
+- `--qsa-top-k N` overrides the pack's QSA indexer budget in cells. Use whole indexer blocks. For Flash-Next,
+  `4096` selects 1024 four-cell blocks. A larger budget can increase attention work and change the model's output.
+
 - `--prefill auto` reads a long prompt in the fewest equal chunks under a cap. On one card that holds every expert in VRAM the
   cap is 16,384 tokens: a longer chunk's expert-cache loan costs more to refill over PCIe than it saves. When experts stream
   from RAM, or the cards run in `gpu-mode peer` or a layer split, it is 65,536 (16,384 for experts under 1.5 MiB), since every
